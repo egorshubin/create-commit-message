@@ -171,7 +171,22 @@ object ClaudeCommitService {
         val cmd = GeneralCommandLine(listOf("git") + args)
             .withWorkDirectory(File(workDir))
             .withCharset(StandardCharsets.UTF_8)
-        return exec(cmd, stdin = null, timeoutMs = 60_000)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+        val output = exec(cmd, stdin = null, timeoutMs = 60_000)
+        // Don't let a failed git call masquerade as "no changes": collectChanges only
+        // looks at stdout, but git reports errors on stderr with an empty stdout, which
+        // would otherwise be misread as an empty working tree.
+        if (output.isTimeout) {
+            throw ClaudeCommitException("`git ${args.joinToString(" ")}` timed out.")
+        }
+        if (output.exitCode != 0) {
+            val detail = output.stderr.ifBlank { output.stdout }.trim()
+            throw ClaudeCommitException(
+                "`git ${args.joinToString(" ")}` failed with exit code ${output.exitCode}." +
+                    (if (detail.isNotBlank()) "\n$detail" else "")
+            )
+        }
+        return output
     }
 
     private fun exec(cmd: GeneralCommandLine, stdin: String?, timeoutMs: Int): ProcessOutput {
