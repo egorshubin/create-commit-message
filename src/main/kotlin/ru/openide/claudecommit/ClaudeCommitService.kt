@@ -75,31 +75,77 @@ object ClaudeCommitService {
         return result
     }
 
-    /** Runs the Claude CLI with [changes] piped to stdin and returns the trimmed message. */
+    /**
+     * Runs the selected provider's CLI ([CommitMessageProvider]) over [changes] and
+     * returns the trimmed message.
+     *
+     * - **Claude Code**: `claude -p "<prompt>"` with the diff piped to stdin.
+     * - **Codex**: `codex exec --output-last-message <file> -` with the prompt and diff
+     *   combined on stdin; the final assistant message is read back from the temp file so
+     *   Codex's session-log chatter on stdout is ignored.
+     */
     fun generateMessage(project: Project, changes: String): String {
         val settings = ClaudeCommitSettings.getInstance()
+        return when (settings.provider) {
+            CommitMessageProvider.CLAUDE -> runClaude(project, settings, changes)
+            CommitMessageProvider.CODEX -> runCodex(project, settings, changes)
+        }
+    }
 
-        val cmd = GeneralCommandLine(settings.claudePath, "-p", settings.promptTemplate)
+    private fun runClaude(project: Project, settings: ClaudeCommitSettings, changes: String): String {
+        val cmd = baseCommand(project, settings.claudePath, "-p", settings.promptTemplate)
+        val output = exec(cmd, stdin = changes, timeoutMs = settings.timeoutSeconds * 1000)
+        checkOutput(output, settings)
+        return cleanMessage(output.stdout)
+    }
+
+    private fun runCodex(project: Project, settings: ClaudeCommitSettings, changes: String): String {
+        val lastMessageFile = File.createTempFile("claude-commit-codex", ".txt").apply { deleteOnExit() }
+        try {
+            // `-` makes `codex exec` read the prompt from stdin; the diff is appended to it.
+            val cmd = baseCommand(
+                project,
+                settings.codexPath,
+                "exec",
+                "--output-last-message", lastMessageFile.absolutePath,
+                "-",
+            )
+            val stdin = settings.promptTemplate + "\n\n=== CHANGES (git status + diff) ===\n" + changes
+            val output = exec(cmd, stdin = stdin, timeoutMs = settings.timeoutSeconds * 1000)
+            checkOutput(output, settings)
+
+            // Codex writes only the final assistant message to the requested file; fall
+            // back to stdout if the file is empty (e.g. an older CLI ignored the flag).
+            val lastMessage = runCatching { lastMessageFile.readText(StandardCharsets.UTF_8) }
+                .getOrDefault("")
+                .ifBlank { output.stdout }
+            return cleanMessage(lastMessage)
+        } finally {
+            lastMessageFile.delete()
+        }
+    }
+
+    private fun baseCommand(project: Project, exe: String, vararg args: String): GeneralCommandLine =
+        GeneralCommandLine(listOf(exe) + args)
             .withWorkDirectory(project.basePath)
             .withCharset(StandardCharsets.UTF_8)
-        cmd.withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
+            .withParentEnvironmentType(GeneralCommandLine.ParentEnvironmentType.CONSOLE)
 
-        val output = exec(cmd, stdin = changes, timeoutMs = settings.timeoutSeconds * 1000)
-
+    private fun checkOutput(output: ProcessOutput, settings: ClaudeCommitSettings) {
+        val name = settings.provider.displayName
         if (output.isTimeout) {
             throw ClaudeCommitException(
-                "Claude timed out after ${settings.timeoutSeconds}s. " +
+                "$name timed out after ${settings.timeoutSeconds}s. " +
                     "Increase the timeout in Settings | Tools | Claude Commit Message."
             )
         }
         if (output.exitCode != 0) {
             val detail = output.stderr.ifBlank { output.stdout }.trim()
             throw ClaudeCommitException(
-                "Claude exited with code ${output.exitCode}.\n" +
-                    (if (detail.isNotBlank()) detail else "No output. Is `${settings.claudePath}` installed and authenticated?")
+                "$name exited with code ${output.exitCode}.\n" +
+                    (if (detail.isNotBlank()) detail else "No output. Is `${settings.activeExecutable}` installed and authenticated?")
             )
         }
-        return cleanMessage(output.stdout)
     }
 
     /** Strips stray markdown fences, preamble lines and surrounding whitespace from Claude's output. */

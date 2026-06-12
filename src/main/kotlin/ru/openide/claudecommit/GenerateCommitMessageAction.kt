@@ -31,7 +31,9 @@ class GenerateCommitMessageAction : AnAction(), DumbAware {
         val project = e.project ?: return
         val control = commitMessageControl(e) ?: return
 
-        object : Task.Backgroundable(project, "Generating commit message with Claude", true) {
+        val providerName = ClaudeCommitSettings.getInstance().provider.displayName
+
+        object : Task.Backgroundable(project, "Generating commit message with $providerName", true) {
             private var message: String? = null
             private var info: String? = null
 
@@ -43,7 +45,7 @@ class GenerateCommitMessageAction : AnAction(), DumbAware {
                     info = "No uncommitted changes found."
                     return
                 }
-                indicator.text = "Asking Claude to write the message…"
+                indicator.text = "Asking $providerName to write the message…"
                 message = ClaudeCommitService.generateMessage(project, changes)
             }
 

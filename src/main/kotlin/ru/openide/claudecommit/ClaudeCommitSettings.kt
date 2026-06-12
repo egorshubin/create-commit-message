@@ -6,14 +6,26 @@ import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 
 /**
- * Application-wide settings: which `claude` executable to call, the prompt used,
- * and how long to wait for a response.
+ * The CLI backend used to generate the commit message. The selected provider is
+ * persisted (see [ClaudeCommitSettings.State.provider]) so it survives restarts.
+ */
+enum class CommitMessageProvider(val displayName: String, val defaultExecutable: String) {
+    CLAUDE("Claude Code", "claude"),
+    CODEX("Codex", "codex"),
+}
+
+/**
+ * Application-wide settings: which provider/executable to call, the prompt used,
+ * and how long to wait for a response. State is persisted, so the provider choice
+ * and paths are remembered between sessions.
  */
 @State(name = "ClaudeCommitSettings", storages = [Storage("claude-commit-message.xml")])
 class ClaudeCommitSettings : PersistentStateComponent<ClaudeCommitSettings.State> {
 
     data class State(
+        var provider: CommitMessageProvider = CommitMessageProvider.CLAUDE,
         var claudePath: String = "claude",
+        var codexPath: String = "codex",
         var promptTemplate: String = DEFAULT_PROMPT,
         var timeoutSeconds: Int = 120,
     )
@@ -26,9 +38,24 @@ class ClaudeCommitSettings : PersistentStateComponent<ClaudeCommitSettings.State
         myState = state
     }
 
+    var provider: CommitMessageProvider
+        get() = myState.provider
+        set(value) { myState.provider = value }
+
     var claudePath: String
-        get() = myState.claudePath.ifBlank { "claude" }
+        get() = myState.claudePath.ifBlank { CommitMessageProvider.CLAUDE.defaultExecutable }
         set(value) { myState.claudePath = value.trim() }
+
+    var codexPath: String
+        get() = myState.codexPath.ifBlank { CommitMessageProvider.CODEX.defaultExecutable }
+        set(value) { myState.codexPath = value.trim() }
+
+    /** The executable to run for the currently selected [provider]. */
+    val activeExecutable: String
+        get() = when (provider) {
+            CommitMessageProvider.CLAUDE -> claudePath
+            CommitMessageProvider.CODEX -> codexPath
+        }
 
     var promptTemplate: String
         get() = myState.promptTemplate.ifBlank { DEFAULT_PROMPT }

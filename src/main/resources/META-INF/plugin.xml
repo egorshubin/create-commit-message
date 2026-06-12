@@ -6,11 +6,13 @@
 
     <description><![CDATA[
         Adds a button to the commit interface that reads all staged and unstaged
-        uncommitted changes and generates a commit message using the locally
-        installed <b>Claude Code</b> CLI.
+        uncommitted changes and generates a commit message using a locally installed
+        AI CLI. Supports <b>Claude Code</b> (default) and <b>Codex</b>; the provider
+        is chosen in settings and remembered between sessions.
         <br/><br/>
-        Requirements: the <code>claude</code> command-line tool must be installed,
-        on PATH, and authenticated. Configure the executable path and prompt under
+        Requirements: the selected provider's command-line tool (<code>claude</code>
+        or <code>codex</code>) must be installed, on PATH, and authenticated. Choose the
+        provider, configure the executable paths and prompt under
         <i>Settings | Tools | Claude Commit Message</i>.
     ]]></description>
 
@@ -32,8 +34,8 @@
     <actions>
         <action id="ClaudeCommit.Generate"
                 class="ru.openide.claudecommit.GenerateCommitMessageAction"
-                text="Generate Commit Message (Claude)"
-                description="Generate a commit message from staged and unstaged changes using Claude Code"
+                text="Generate Commit Message (AI)"
+                description="Generate a commit message from staged and unstaged changes using Claude Code or Codex"
                 icon="/icons/claude.svg">
             <!-- This group renders the buttons next to the commit message editor
                  in both the Commit tool window and the legacy commit dialog. -->
