@@ -85,6 +85,9 @@ class ClaudeCommitSettings : PersistentStateComponent<ClaudeCommitSettings.State
             "- Is at most 72 characters.\n\n" +
             "Output ONLY the commit message text itself. Do not wrap it in markdown code fences, " +
             "do not add a preamble such as \"The commit message:\" or \"Here is...\", and do not " +
-            "add any explanation before or after it."
+            "add any explanation before or after it.\n" +
+            "Do NOT output your reasoning, thinking, self-corrections, or any meta commentary " +
+            "(e.g. \"Wait\", \"Let me\", \"I need to\"). Your entire response must be the commit " +
+            "message and nothing else."
     }
 }
