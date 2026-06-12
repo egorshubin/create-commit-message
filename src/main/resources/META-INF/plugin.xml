@@ -1,0 +1,43 @@
+<idea-plugin>
+    <id>ru.openide.claudecommit</id>
+    <name>Claude Commit Message</name>
+    <version>1.0.0</version>
+    <vendor email="info@example.com">OpenIDE Community</vendor>
+
+    <description><![CDATA[
+        Adds a button to the commit interface that reads all staged and unstaged
+        uncommitted changes and generates a commit message using the locally
+        installed <b>Claude Code</b> CLI.
+        <br/><br/>
+        Requirements: the <code>claude</code> command-line tool must be installed,
+        on PATH, and authenticated. Configure the executable path and prompt under
+        <i>Settings | Tools | Claude Commit Message</i>.
+    ]]></description>
+
+    <!-- Core platform + VCS. No dependency on a specific VCS implementation;
+         git is invoked through the command line, so any git-backed project works. -->
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.vcs</depends>
+
+    <extensions defaultExtensionPointName="com.intellij">
+        <applicationService serviceImplementation="ru.openide.claudecommit.ClaudeCommitSettings"/>
+        <applicationConfigurable
+                parentId="tools"
+                id="ru.openide.claudecommit.settings"
+                displayName="Claude Commit Message"
+                instance="ru.openide.claudecommit.ClaudeCommitConfigurable"/>
+        <notificationGroup id="Claude Commit Message" displayType="BALLOON"/>
+    </extensions>
+
+    <actions>
+        <action id="ClaudeCommit.Generate"
+                class="ru.openide.claudecommit.GenerateCommitMessageAction"
+                text="Generate Commit Message (Claude)"
+                description="Generate a commit message from staged and unstaged changes using Claude Code"
+                icon="/icons/claude.svg">
+            <!-- This group renders the buttons next to the commit message editor
+                 in both the Commit tool window and the legacy commit dialog. -->
+            <add-to-group group-id="Vcs.MessageActionGroup" anchor="first"/>
+        </action>
+    </actions>
+</idea-plugin>
